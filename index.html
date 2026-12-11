@@ -1251,7 +1251,7 @@ v.addEventListener('ended',function(){w.classList.remove('playing');v.controls=f
 </script>
 <!--
   The Finest Media — founder video (#vsl): muted preview loop + "tap for sound" button.
-  Plak dit blok vlak vóór </body> in index.html (ná het bestaande script).
+  Staat onderaan index.html, na het bestaande script.
   Het neemt de bestaande #vsl-video over; verder hoeft er niets te veranderen.
 -->
 <style>
@@ -1369,5 +1369,28 @@ v.addEventListener('ended',function(){w.classList.remove('playing');v.controls=f
 })();
 </script>
 
+<!-- iOS: verberg de native play-knop als autoplay geblokkeerd is (bijv. energiebesparingsmodus) -->
+<style>
+video.vh-wait{opacity:0!important}
+video.vh-fade{transition:opacity .45s ease}
+.vh-bg{background-size:cover;background-position:50% 45%;background-repeat:no-repeat}
+</style>
+<script>
+(function(){
+  var vs=[].slice.call(document.querySelectorAll('video[autoplay], #vsl video'));
+  vs.forEach(function(v){
+    // Laat de poster als achtergrond zien zolang de video zelf verborgen is
+    var p=v.parentElement, poster=v.getAttribute('poster');
+    var hasImg=p && [].some.call(p.children,function(c){return c.tagName==='IMG'});
+    if(p && poster && !hasImg){ p.classList.add('vh-bg'); p.style.backgroundImage='url("'+poster+'")'; }
+    v.classList.add('vh-fade');
+    if(v.paused) v.classList.add('vh-wait');
+    v.addEventListener('playing',function(){ v.classList.remove('vh-wait'); });
+  });
+  // Elke aanraking telt op iOS als toestemming: dan meteen alles starten
+  function go(){ vs.forEach(function(v){ if(v.paused && ((v.autoplay && !v.closest('#vsl')) || v.closest('.vsl.pv'))){ v.muted=true; var q=v.play(); if(q&&q.catch)q.catch(function(){}); } }); }
+  ['touchend','click','pointerup'].forEach(function(ev){ addEventListener(ev,go,{passive:true,capture:true}); });
+})();
+</script>
 </body>
 </html>
