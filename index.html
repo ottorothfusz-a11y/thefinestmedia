@@ -1249,5 +1249,125 @@ if(location.hash==='#growth')op();})();
 function go(){if(w.classList.contains('playing'))return;w.classList.add('playing');if(!v.getAttribute('src'))v.src=v.dataset.vsrc;v.muted=false;v.controls=true;v.play()}v.addEventListener('play',function(){if(!w.classList.contains('playing'))v.pause()});w.addEventListener('click',go);document.querySelectorAll('[data-vplay]').forEach(function(b){b.addEventListener('click',go)});
 v.addEventListener('ended',function(){w.classList.remove('playing');v.controls=false;v.removeAttribute('src');v.load()});})();
 </script>
+<!--
+  The Finest Media — founder video (#vsl): muted preview loop + "tap for sound" button.
+  Plak dit blok vlak vóór </body> in index.html (ná het bestaande script).
+  Het neemt de bestaande #vsl-video over; verder hoeft er niets te veranderen.
+-->
+<style>
+  .vsl.pv .vo{opacity:0;pointer-events:none}
+  .vsl-col{min-width:0}
+  .vsl-col .vsl{margin:0}
+  .vsl-snd{display:inline-flex;align-items:center;gap:10px;margin:14px 0 0;padding:11px 18px 11px 14px;
+    border:1px solid var(--line,rgba(242,238,228,.25));border-radius:999px;background:rgba(242,238,228,.06);
+    color:var(--ink,#f2eee4);font:500 14px/1 var(--sans,system-ui,sans-serif);letter-spacing:.01em;cursor:pointer;
+    transition:background .25s,transform .25s cubic-bezier(.2,.8,.2,1)}
+  .vsl-snd:hover{background:rgba(242,238,228,.14);transform:translateY(-1px)}
+  .vsl-snd svg{width:20px;height:20px;flex:none}
+  .vsl-snd .w{animation:vslw 1.4s ease-in-out infinite}
+  .vsl-snd .w2{animation-delay:.2s}
+  @keyframes vslw{0%,100%{opacity:.25}50%{opacity:1}}
+  .vsl-snd.on .w{animation:none;opacity:1}
+  @media (prefers-reduced-motion:reduce){.vsl-snd .w{animation:none;opacity:1}}
+</style>
+<script>
+(function(){
+  var PREVIEW_SECONDS = 2.4;             // lengte van het stukje dat stil blijft herhalen (tot hier is Otto in beeld)
+  var LABEL_OFF = 'Tap for sound';
+  var LABEL_ON  = 'Sound on';
+
+  var box = document.getElementById('vsl');
+  if(!box) return;
+  var v = box.querySelector('video');
+  if(!v) return;
+
+  var src = v.getAttribute('data-vsrc') || v.currentSrc || v.src;
+  var preview = true;
+
+  // Knop onder de video
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'vsl-snd';
+  btn.setAttribute('aria-label', 'Play the founder video with sound');
+  btn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke="none"/>' +
+      '<path class="w" d="M15.5 9.2a4 4 0 0 1 0 5.6"/>' +
+      '<path class="w w2" d="M18.3 6.6a7.8 7.8 0 0 1 0 10.8"/>' +
+    '</svg><span>' + LABEL_OFF + '</span>';
+  // Video + knop samen in één kolom, zodat de knop direct onder de video staat
+  var col = document.createElement('div');
+  col.className = 'vsl-col';
+  box.parentNode.insertBefore(col, box);
+  col.appendChild(box);
+  col.appendChild(btn);
+
+  // Stil voorproefje dat het eerste stukje continu herhaalt
+  function startPreview(){
+    preview = true;
+    box.classList.add('pv');
+    box.classList.remove('playing');
+    btn.classList.remove('on');
+    btn.querySelector('span').textContent = LABEL_OFF;
+    v.muted = true;
+    v.defaultMuted = true;
+    v.setAttribute('muted', '');
+    v.loop = false;
+    v.autoplay = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    if(!v.getAttribute('src') && src){ v.src = src; }
+    try{ v.currentTime = 0; }catch(e){}
+    var p = v.play(); if(p && p.catch) p.catch(function(){});
+  }
+
+  // De bestaande site-code pauzeert deze video zodra hij zonder klik start;
+  // tijdens het voorproefje houden we die 'play'-events bij die code weg.
+  ['play', 'playing'].forEach(function(ev){
+    v.addEventListener(ev, function(e){ if(preview){ e.stopImmediatePropagation(); } }, true);
+  });
+
+  v.addEventListener('timeupdate', function(){
+    if(preview && v.currentTime >= PREVIEW_SECONDS){ v.currentTime = 0; }
+  }, true);
+  v.addEventListener('ended', function(){
+    if(!preview){ startPreview(); }
+  });
+
+  // Klik = vanaf het begin, met geluid, de hele video
+  function playWithSound(e){
+    if(e){ e.preventDefault(); e.stopImmediatePropagation(); }
+    if(!preview){
+      // tweede klik op de video: pauze/verder (op de knop: geluid aan/uit)
+      if(e && e.currentTarget === btn){ v.muted = !v.muted; btn.querySelector('span').textContent = v.muted ? LABEL_OFF : LABEL_ON; btn.classList.toggle('on', !v.muted); if(v.paused){ v.play(); } return; }
+      if(v.paused){ v.play(); } else { v.pause(); }
+      return;
+    }
+    preview = false;
+    box.classList.remove('pv');
+    box.classList.add('playing');
+    btn.classList.add('on');
+    btn.querySelector('span').textContent = LABEL_ON;
+    v.muted = false;
+    v.removeAttribute('muted');
+    v.currentTime = 0;
+    var p = v.play(); if(p && p.catch) p.catch(function(){});
+  }
+
+  // Capture-fase zodat de oude play-handler van #vsl niet meer afgaat
+  box.addEventListener('click', playWithSound, true);
+  btn.addEventListener('click', playWithSound, true);
+  document.querySelectorAll('[data-vplay]').forEach(function(b){
+    b.addEventListener('click', function(e){
+      e.preventDefault(); e.stopImmediatePropagation();
+      box.scrollIntoView({behavior:'smooth', block:'center'});
+      playWithSound();
+    }, true);
+  });
+
+  startPreview();
+})();
+</script>
+
 </body>
 </html>
